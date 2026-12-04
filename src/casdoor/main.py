@@ -14,7 +14,7 @@
 
 import copy
 import json
-from typing import Dict, List, Optional, Union
+from typing import Dict, List, Optional, Tuple, Union
 from urllib.parse import quote
 
 import jwt
@@ -138,6 +138,8 @@ class CasdoorSDK(
         front_endpoint: str = None,
         verify: Union[bool, str] = True,
         custom_headers: Optional[Dict[str, str]] = None,
+        timeout: Union[None, float, Tuple[float, float]] = (10, 60),
+        session: Optional[requests.Session] = None,
     ):
         """
         :param verify: TLS certificate verification for requests to Casdoor, same as the `verify`
@@ -145,6 +147,12 @@ class CasdoorSDK(
                        a path to a CA bundle file or directory (e.g. for a self-signed certificate),
                        or False to skip verification (insecure, for testing only).
         :param custom_headers: the HTTP headers added to all the API requests, e.g. {"Accept-Language": "de"}
+        :param timeout: the timeout in seconds of the requests to Casdoor, same as the `timeout`
+                        argument of `requests`: a (connect, read) tuple (default (10, 60)), a number
+                        for both, or None to wait forever
+        :param session: the requests.Session used for all the requests to Casdoor (e.g. with retries
+                        or proxies mounted); a new one is created by default. The SDKs returned by
+                        with_access_token() share it.
         """
         self.endpoint = endpoint
         if front_endpoint:
@@ -163,6 +171,8 @@ class CasdoorSDK(
         self.algorithms = ["RS256", "RS512", "ES256", "ES384", "ES512"]
         self.custom_headers = dict(custom_headers or {})
         self.access_token = ""
+        self.timeout = timeout
+        self.session = session if session is not None else requests.Session()
 
     def with_access_token(self, access_token: str) -> "CasdoorSDK":
         """
@@ -259,11 +269,11 @@ class CasdoorSDK(
             raise ValueError("logout() error: the access_token should not be empty")
         headers = dict(self.custom_headers)
         headers["Authorization"] = f"Bearer {access_token}"
-        r = requests.post(
+        r = self._request(
+            "POST",
             self.endpoint + "/api/sso-logout",
             params={"logoutAll": "true" if logout_all else "false"},
             headers=headers,
-            verify=self.verify,
         )
         response = r.json()
         if response["status"] != "ok":
@@ -368,7 +378,7 @@ class CasdoorSDK(
         :return: Response from Casdoor
         """
         url = self.endpoint + "/api/login/oauth/access_token"
-        response = requests.post(url, payload, verify=self.verify)
+        response = self._request("POST", url, data=payload)
         return response
 
     def refresh_token_request(self, refresh_token: str, scope: str = "") -> requests.Response:
@@ -387,7 +397,7 @@ class CasdoorSDK(
             "scope": scope,
             "refresh_token": refresh_token,
         }
-        return requests.post(url, params, verify=self.verify)
+        return self._request("POST", url, data=params)
 
     def refresh_oauth_token(self, refresh_token: str, scope: str = "") -> str:
         """
@@ -457,13 +467,13 @@ class CasdoorSDK(
         url = self.endpoint + "/api/enforce"
         params = _build_enforce_params(permission_id, model_id, resource_id, enforce_id, owner)
 
-        r = requests.post(
+        r = self._request(
+            "POST",
             url,
             params=params,
             data=json.dumps(casbin_request),
             auth=(self.client_id, self.client_secret),
             headers=self.custom_headers,
-            verify=self.verify,
         )
         if r.status_code != 200 or "json" not in r.headers["content-type"]:
             error_str = "Casdoor response error:\n" + str(r.text)
@@ -506,13 +516,13 @@ class CasdoorSDK(
         url = self.endpoint + "/api/batch-enforce"
         params = _build_enforce_params(permission_id, model_id, "", enforce_id, owner)
 
-        r = requests.post(
+        r = self._request(
+            "POST",
             url,
             params=params,
             data=json.dumps(casbin_request),
             auth=(self.client_id, self.client_secret),
             headers=self.custom_headers,
-            verify=self.verify,
         )
 
         if r.status_code != 200 or "json" not in r.headers["content-type"]:

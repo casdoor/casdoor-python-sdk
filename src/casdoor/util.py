@@ -13,7 +13,7 @@
 # limitations under the License.
 
 import json
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple, Union
 
 import requests
 
@@ -50,6 +50,8 @@ class _HttpSDK:
 
     access_token: str = ""
     custom_headers: Dict[str, str] = {}
+    timeout: Union[None, float, Tuple[float, float]] = (10, 60)
+    session: Optional[requests.Session] = None
 
     def _auth(self, params: Optional[Dict]) -> Tuple[Dict, Dict]:
         params = dict(params or {})
@@ -63,15 +65,25 @@ class _HttpSDK:
             params["clientSecret"] = self.client_secret
         return params, headers
 
+    def _request(self, method: str, url: str, **kwargs) -> requests.Response:
+        """
+        Send the request with the SDK's Session (connection pool), TLS verification and timeout.
+        """
+        if self.session is None:
+            self.session = requests.Session()
+        kwargs.setdefault("verify", self.verify)
+        kwargs.setdefault("timeout", self.timeout)
+        return self.session.request(method, url, **kwargs)
+
     def _http_get(self, url: str, params: Optional[Dict] = None) -> requests.Response:
         params, headers = self._auth(params)
-        return requests.get(url, params=params, headers=headers, verify=self.verify)
+        return self._request("GET", url, params=params, headers=headers)
 
     def _http_post(
         self, url: str, params: Optional[Dict] = None, data: Any = None, files: Optional[Dict] = None
     ) -> requests.Response:
         params, headers = self._auth(params)
-        return requests.post(url, params=params, data=data, files=files, headers=headers, verify=self.verify)
+        return self._request("POST", url, params=params, data=data, files=files, headers=headers)
 
     def get_response(self, action: str, params: Optional[Dict] = None) -> Dict:
         """

@@ -15,8 +15,6 @@
 import json
 from typing import Dict, List, Optional
 
-import requests
-
 from .util import get_admin_id, get_owner
 
 
@@ -183,12 +181,12 @@ class _TokenSDK:
         Introspect the token (RFC 7662), the result contains "active" and the claims of the token.
         """
         url = self.endpoint + "/api/login/oauth/introspect"
-        r = requests.post(
+        r = self._request(
+            "POST",
             url,
             data={"token": token, "token_type_hint": token_type_hint},
             auth=(self.client_id, self.client_secret),
             headers=self.custom_headers,
-            verify=self.verify,
         )
         return r.json()
 

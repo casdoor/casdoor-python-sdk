@@ -109,6 +109,8 @@ print(f"Found {len(users)} users")
 | front_endpoint   | No       | URL of the Casdoor web UI used by `get_auth_link()`, defaults to `endpoint` with port 8000 replaced by 7001 |
 | verify           | No       | TLS verification like the `verify` argument of `requests`: `True` (default), a CA bundle path, or `False` |
 | custom_headers   | No       | HTTP headers added to all the API requests, e.g. `{"Accept-Language": "de"}`                       |
+| timeout          | No       | Timeout in seconds like the `timeout` argument of `requests`: `(connect, read)`, default `(10, 60)`; `None` waits forever |
+| session          | No       | The `requests.Session` used for all the requests (connection pool, retries, proxies), a new one by default |
 
 ### Getting the Configuration from Casdoor
 
@@ -125,6 +127,7 @@ sdk = CasdoorSDK(
     endpoint, client_id, client_secret, certificate, org_name, application_name,
     verify="/path/to/ca.pem",  # trust this CA bundle; False skips the verification (insecure)
     custom_headers={"Accept-Language": "de", "X-Trace-ID": "trace-abc-123"},
+    timeout=(3.05, 30),  # (connect, read) seconds
 )
 ```
 

@@ -122,11 +122,11 @@ class UploadRequestTest(unittest.TestCase):
             ("upload-permissions", sdk.upload_permissions, False),
         ]
         for action, upload, as_user in cases:
-            with self.subTest(action=action), mock.patch("requests.post") as post:
+            with self.subTest(action=action), mock.patch("requests.Session.request") as post:
                 post.return_value.json.return_value = {"status": "ok", "msg": ""}
                 self.assertEqual(upload(content)["status"], "ok")
                 args, kwargs = post.call_args
-                self.assertEqual(args[0], f"{TestEndpoint}/api/{action}")
+                self.assertEqual(args, ("POST", f"{TestEndpoint}/api/{action}"))
                 self.assertEqual(kwargs["files"]["file"][1], content)
                 if as_user:
                     self.assertEqual(kwargs["headers"]["Authorization"], "Bearer userToken")
