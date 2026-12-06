@@ -168,6 +168,29 @@ print(user["name"], user["email"], user["owner"])
 
 `parse_jwt_token()` verifies the signature, the audience and the expiration of the token with the certificate, and raises a `jwt` exception when the token is invalid. Extra keyword arguments are passed to `jwt.decode()`.
 
+### Verify the MCP gateway identity token
+
+When an MCP server in Casdoor has an identity header configured (e.g. `X-Casdoor-Identity`), the Casdoor MCP gateway attaches a short-lived JWT describing the caller to every request it forwards. Verify it with the certificate of the MCP server's application, and pass the MCP server's URL as the audience:
+
+```python
+import jwt
+
+try:
+    claims = sdk.parse_mcp_identity_token(
+        request.headers.get("X-Casdoor-Identity", ""),
+        audience="https://mcp.example.com/mcp",
+    )
+except jwt.InvalidTokenError as e:
+    return Response(str(e), status=401)
+
+print(claims.sub, claims.tool, claims.trace_id)
+print(claims.groups, claims.roles)
+if claims.act is not None:
+    print("acting agent:", claims.act.agent, claims.act.client_id)
+```
+
+A leading `Bearer ` is accepted, so the value of an `Authorization` header can be passed as is. It raises a `jwt.InvalidTokenError` if the signature is invalid, the token has expired, its `tokenType` is not `mcp-identity`, or the audience doesn't match. The async SDK has the same method.
+
 ### Password and Client Credentials Grants
 
 ```python
@@ -393,7 +416,7 @@ sdk.mfa_delete("my-organization", "alice")
 
 | Object           | Methods                                                                                                                            |
 |------------------|------------------------------------------------------------------------------------------------------------------------------------|
-| **Auth**         | `get_auth_link`, `get_oauth_token`, `get_oauth_token_by_password`, `impersonate_user`, `refresh_oauth_token(s)`, `introspect_token`, `parse_jwt_token`, `logout`, `logout_current_session`, `with_access_token`, `get_account` |
+| **Auth**         | `get_auth_link`, `get_oauth_token`, `get_oauth_token_by_password`, `impersonate_user`, `refresh_oauth_token(s)`, `introspect_token`, `parse_jwt_token`, `parse_mcp_identity_token`, `logout`, `logout_current_session`, `with_access_token`, `get_account` |
 | **URL**          | `get_signin_url`, `get_signup_url`, `get_user_profile_url`, `get_my_profile_url`                                                   |
 | **User**         | CRUD + pagination, `get_user_by_email`, `get_user_by_phone`, `get_user_by_user_id`, `get_sorted_users`, `get_global_users`, `get_user_count`, `update_user_for_columns`, `update_user_by_id`, `update_user_by_user_id`, `check_user_password`, `set_password`, `upload_users`, `remove_user_from_group`, `assign_role_to_user`, `remove_role_from_user`, `get_user_roles` |
 | **Organization** | CRUD, `get_organization_names`                                                                                                     |

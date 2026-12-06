@@ -30,6 +30,7 @@ from .group import _GroupSDK
 from .invitation import _InvitationSDK
 from .key import _KeySDK
 from .ldap import _LdapSDK
+from .mcp import McpIdentityClaims, parse_mcp_identity_token
 from .message import _MessageSDK
 from .mfa import _MfaSDK
 from .model import _ModelSDK
@@ -443,6 +444,17 @@ class CasdoorSDK(
             **kwargs,
         )
         return return_json
+
+    def parse_mcp_identity_token(self, token: str, audience: Optional[str] = None) -> McpIdentityClaims:
+        """
+        Verifies the identity token that the Casdoor MCP gateway attaches to the requests
+        it forwards to an MCP server.
+
+        :param token: the identity token, a leading "Bearer " is accepted
+        :param audience: the MCP server's URL, the token's audiences must contain it if it's set
+        :return: the claims of the token
+        """
+        return parse_mcp_identity_token(self.certification, self.algorithms, token, audience)
 
     def enforce(
         self,
