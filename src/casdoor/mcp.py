@@ -15,8 +15,8 @@
 from typing import List, Optional
 
 import jwt
-from cryptography import x509
-from cryptography.hazmat.backends import default_backend
+
+from .pqc import decode_jwt
 
 
 class ActClaim:
@@ -105,14 +105,13 @@ def parse_mcp_identity_token(
     if token[:7].lower() == "bearer ":
         token = token[7:].strip()
 
-    certificate = x509.load_pem_x509_certificate(certification, default_backend())
     options = {"require": ["exp"]}
     if not audience:
         options["verify_aud"] = False
 
-    data = jwt.decode(
+    data = decode_jwt(
+        certification,
         token,
-        certificate.public_key(),
         algorithms=algorithms,
         audience=audience or None,
         options=options,

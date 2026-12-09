@@ -19,12 +19,10 @@ import ssl
 from typing import Dict, List, Optional, Union
 
 import aiohttp
-import jwt
-from cryptography import x509
-from cryptography.hazmat.backends import default_backend
 from yarl import URL
 
 from .mcp import McpIdentityClaims, parse_mcp_identity_token
+from .pqc import PQC_ALGORITHMS, decode_jwt
 from .user import User
 from .util import get_id
 
@@ -139,7 +137,7 @@ class AsyncCasdoorSDK:
         self.application_name = application_name
         self.grant_type = "authorization_code"
 
-        self.algorithms = ["RS256", "RS512", "ES256", "ES384", "ES512"]
+        self.algorithms = ["RS256", "RS512", "ES256", "ES384", "ES512"] + PQC_ALGORITHMS
         self.verify = verify
         self._session = AioHttpClient(base_url=self.endpoint, verify=verify)
 
@@ -321,11 +319,9 @@ class AsyncCasdoorSDK:
         :param token: access_token
         :return: the data in dict format
         """
-        certificate = x509.load_pem_x509_certificate(self.certification, default_backend())
-
-        return_json = jwt.decode(
+        return_json = decode_jwt(
+            self.certification,
             token,
-            certificate.public_key(),
             algorithms=self.algorithms,
             audience=self.client_id,
             **kwargs,

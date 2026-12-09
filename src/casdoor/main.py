@@ -17,10 +17,7 @@ import json
 from typing import Dict, List, Optional, Tuple, Union
 from urllib.parse import quote
 
-import jwt
 import requests
-from cryptography import x509
-from cryptography.hazmat.backends import default_backend
 
 from .adapter import _AdapterSDK
 from .application import _ApplicationSDK
@@ -40,6 +37,7 @@ from .payment import _PaymentSDK
 from .permission import _PermissionSDK
 from .plan import _PlanSDK
 from .policy import _PolicySDK
+from .pqc import PQC_ALGORITHMS, decode_jwt
 from .pricing import _PricingSDK
 from .product import _ProductSDK
 from .provider import _ProviderSDK
@@ -169,7 +167,7 @@ class CasdoorSDK(
         self.grant_type = "authorization_code"
 
         # all the algorithms Casdoor can sign JWT with, see the cert's Crypto Algorithm in Casdoor
-        self.algorithms = ["RS256", "RS512", "ES256", "ES384", "ES512"]
+        self.algorithms = ["RS256", "RS512", "ES256", "ES384", "ES512"] + PQC_ALGORITHMS
         self.custom_headers = dict(custom_headers or {})
         self.access_token = ""
         self.timeout = timeout
@@ -434,11 +432,9 @@ class CasdoorSDK(
         :param token: access_token
         :return: the data in dict format
         """
-        certificate = x509.load_pem_x509_certificate(self.certification, default_backend())
-
-        return_json = jwt.decode(
+        return_json = decode_jwt(
+            self.certification,
             token,
-            certificate.public_key(),
             algorithms=self.algorithms,
             audience=self.client_id,
             **kwargs,
